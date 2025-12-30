@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Roboto", sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background-color: #ffffff; color: #0f0f0f; padding-bottom: 70px; overflow-x: hidden; }
+        
+        /* Navigation & Search */
+        nav { background: #ffffff; height: 55px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; position: sticky; top: 0; z-index: 1000; border-bottom: 1px solid #f1f1f1; }
+        .logo-box { display: flex; align-items: center; text-decoration: none; color: #0f0f0f; font-weight: 800; font-size: 18px; }
+        .logo-box i { color: #ff0000; font-size: 24px; margin-right: 4px; }
+        
+        .search-container { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 55px; background: white; z-index: 1001; align-items: center; padding: 0 10px; border-bottom: 1px solid #ddd; }
+        .search-container input { flex: 1; padding: 8px 15px; border: 1px solid #ccc; border-radius: 20px; outline: none; background: #f8f8f8; font-size: 14px; }
+
+        /* Gadget Section Inside Post */
+        .post-gadget { width: 100%; background: #fff; padding: 10px; border-top: 1px solid #eee; text-align: center; }
+
+        /* Category Scroll */
+        .category-container { position: sticky; top: 55px; background: white; padding: 10px 0; z-index: 999; border-bottom: 1px solid #f1f1f1; overflow-x: auto; display: flex; gap: 8px; padding-left: 12px; }
+        .category-container::-webkit-scrollbar { display: none; }
+        .cat-chip { padding: 6px 14px; background: #f2f2f2; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; border: 1px solid #eee; }
+        .cat-chip.active { background: #0f0f0f; color: white; }
+
+        /* Video Card & Auto-Play */
+        .video-card { margin-bottom: 25px; width: 100%; position: relative; border-bottom: 5px solid #f1f1f1; }
+        .thumb-box { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; overflow: hidden; }
+        .thumb-box img { width: 100%; height: 100%; object-fit: cover; }
+        
+        /* Official API Player Wrapper */
+        .player-wrapper { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; transition: opacity 0.5s; background: #000; }
+        .is-playing .player-wrapper { opacity: 1; }
+
+        .info { display: flex; padding: 12px; gap: 12px; }
+        .channel-avatar { width: 36px; height: 36px; border-radius: 50%; background: #eee; flex-shrink: 0; }
+        .details h3 { font-size: 14px; font-weight: 500; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .meta { font-size: 12px; color: #606060; margin-top: 4px; }
+
+        /* Shorts Grid View */
+        .shorts-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; padding: 10px; }
+        .short-card { position: relative; border-radius: 12px; overflow: hidden; aspect-ratio: 9 / 16; background: #000; border-bottom: none; }
+        .short-card .thumb-box { aspect-ratio: 9 / 16; height: 100%; }
+        /* Shorts Preview Zoom */
+        .short-card .player-wrapper iframe { transform: scale(1.6); transform-origin: center; }
+        .short-title { position: absolute; bottom: 10px; left: 10px; right: 10px; color: white; font-size: 12px; font-weight: bold; text-shadow: 0 1px 4px rgba(0,0,0,0.8); z-index: 5; }
+
+        /* Bottom Nav */
+        .bottom-nav { position: fixed; bottom: 0; width: 100%; height: 60px; background: #fff; border-top: 1px solid #e5e5e5; display: flex; z-index: 1000; }
+        .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-decoration: none; color: #0f0f0f; font-size: 10px; }
+        .nav-item i { font-size: 20px; margin-bottom: 2px; }
+        .nav-item.active { color: #ff0000; font-weight: bold; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div class="search-container" id="searchOverlay">
+    <i class="fas fa-arrow-left" onclick="toggleSearch()" style="margin-right:15px; cursor:pointer"></i>
+    <input type="text" id="searchInput" onkeyup="applyFilters()" placeholder="ভিডিও বা শর্টস খুঁজুন...">
+</div>
+
+<nav>
+    <a href="#" class="logo-box"><i class="fab fa-youtube"></i><span>YouTube</span></a>
+    <div style="display: flex; gap: 20px; font-size: 18px;">
+        <i class="fas fa-search" onclick="toggleSearch()"></i>
+        <i class="far fa-bell"></i>
+    </div>
+</nav>
+
+<div id="catBar" class="category-container"></div>
+
+<div id="homePage">
+    <div id="videoGrid"></div>
+</div>
+
+<div id="shortsPage" class="hidden">
+    <div class="shorts-grid" id="shortGrid"></div>
+</div>
+
+<div class="bottom-nav">
+    <a href="javascript:void(0)" class="nav-item active" id="homeBtn" onclick="switchPage('home', this)"><i class="fas fa-home"></i>Home</a>
+    <a href="javascript:void(0)" class="nav-item" id="shortsBtn" onclick="switchPage('shorts', this)"><i class="fab fa-youtube-square"></i>Shorts</a>
+    <a href="javascript:void(0)" class="nav-item"><i class="fas fa-user-circle"></i>You</a>
+</div>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyB3cwXyRflnPLWfkvma5fRSed_GA-jDoPI",
+        authDomain: "landing-page-87932.firebaseapp.com",
+        databaseURL: "https://landing-page-87932-default-rtdb.firebaseio.com",
+        projectId: "landing-page-87932",
+        storageBucket: "landing-page-87932.firebasestorage.app",
+        messagingSenderId: "306037452080",
+        appId: "1:306037452080:web:06f2e980027eb84776acf5"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    let allVideos = [], allShorts = [], currentTab = 'home', selectedCat = 'All', scrollTimeout, activePlayer = null;
+    let settings = { vpnLink: '', duration: 10000 };
+    let gadgetHtml = "";
+
+    // 1. Settings & Gadgets Loader
+    db.ref('settings').on('value', snap => { if(snap.val()) settings = snap.val(); });
+    
+    db.ref('gadgets').on('value', snap => {
+        gadgetHtml = "";
+        const d = snap.val();
+        for(let k in d) {
+            if(d[k].status === 'on') {
+                gadgetHtml += `<div>${d[k].code}</div>`;
+            }
+        }
+        applyFilters(); // Re-render to show gadgets
+    });
+
+    // 2. Category Loader
+    db.ref('categories').on('value', snap => {
+        const bar = document.getElementById('catBar');
+        bar.innerHTML = '<div class="cat-chip active" onclick="setCat(\'All\', this)">All</div>';
+        const d = snap.val();
+        for(let k in d) bar.innerHTML += `<div class="cat-chip" onclick="setCat('${d[k].name}', this)">${d[k].name}</div>`;
+    });
+
+    function setCat(cat, btn) {
+        selectedCat = cat;
+        document.querySelectorAll('.cat-chip').forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+        applyFilters();
+    }
+
+    // 3. Load Data
+    db.ref('videos').on('value', snap => {
+        allVideos = Object.values(snap.val() || {});
+        if(currentTab === 'home') applyFilters();
+    });
+
+    db.ref('shorts').on('value', snap => {
+        allShorts = Object.values(snap.val() || {});
+        if(currentTab === 'shorts') applyFilters();
+    });
+
+    function applyFilters() {
+        const query = document.getElementById('searchInput').value.toLowerCase();
+        if (currentTab === 'home') {
+            renderVideos(allVideos.filter(v => (selectedCat === 'All' || v.category === selectedCat) && v.title.toLowerCase().includes(query)));
+        } else {
+            renderShorts(allShorts.filter(s => (selectedCat === 'All' || s.category === selectedCat) && s.title.toLowerCase().includes(query)));
+        }
+    }
+
+    function renderVideos(list) {
+        const grid = document.getElementById('videoGrid'); grid.innerHTML = "";
+        list.forEach(v => {
+            const id = extractID(v.url);
+            grid.innerHTML += `
+                <div class="video-card" data-vid="${id}">
+                    <div class="thumb-box" onclick="smartOpen('${v.url}', '${id}')">
+                        <img src="https://img.youtube.com/vi/${id}/mqdefault.jpg">
+                        <div class="player-wrapper" id="p-${id}"></div>
+                    </div>
+                    <div class="info" onclick="smartOpen('${v.url}', '${id}')">
+                        <img class="channel-avatar" src="https://ui-avatars.com/api/?name=${v.category}&background=random">
+                        <div class="details"><h3>${v.title}</h3><p class="meta">${v.category}</p></div>
+                    </div>
+                    <div class="post-gadget" style="display: ${gadgetHtml ? 'block' : 'none'}">
+                        ${gadgetHtml}
+                    </div>
+                </div>`;
+        });
+    }
+
+    function renderShorts(list) {
+        const grid = document.getElementById('shortGrid'); grid.innerHTML = "";
+        list.forEach(s => {
+            const id = extractID(s.url);
+            grid.innerHTML += `
+                <div class="short-card" data-vid="${id}">
+                    <div class="thumb-box" onclick="smartOpen('${s.url}', '${id}')">
+                        <img src="https://img.youtube.com/vi/${id}/hqdefault.jpg">
+                        <div class="player-wrapper" id="p-${id}"></div>
+                        <div class="short-title">${s.title}</div>
+                    </div>
+                </div>`;
+        });
+    }
+
+    // 4. Smart Auto Play (Official API Method)
+    window.addEventListener('scroll', () => {
+        clearTimeout(scrollTimeout);
+        scrollTimeout = setTimeout(() => {
+            const cards = document.querySelectorAll('.video-card, .short-card');
+            let centerCard = null, min = Infinity;
+            cards.forEach(card => {
+                const r = card.getBoundingClientRect();
+                const d = Math.abs((r.top + r.height/2) - window.innerHeight/2);
+                if (d < min) { min = d; centerCard = card; }
+                card.classList.remove('is-playing');
+            });
+            if (centerCard) startOfficialPlay(centerCard);
+        }, 800);
+    });
+
+    function startOfficialPlay(card) {
+        const id = card.dataset.vid;
+        if(activePlayer) { activePlayer.destroy(); activePlayer = null; }
+        
+        card.classList.add('is-playing');
+        activePlayer = new YT.Player(`p-${id}`, {
+            videoId: id,
+            playerVars: { 'autoplay': 1, 'mute': 1, 'controls': 0, 'modestbranding': 1, 'rel': 0 },
+            events: { 'onReady': (e) => e.target.playVideo() }
+        });
+    }
+
+    // 5. Features
+    function smartOpen(link, vid) {
+        const key = 'vpn_t_' + vid;
+        if (localStorage.getItem(key) && (Date.now() - localStorage.getItem(key) < settings.duration)) {
+            window.location.href = link;
+        } else {
+            localStorage.setItem(key, Date.now());
+            window.open(settings.vpnLink, '_blank');
+            setTimeout(() => { window.location.href = link; }, 1000);
+        }
+    }
+
+    function toggleSearch() {
+        const box = document.getElementById('searchOverlay');
+        box.style.display = (box.style.display === 'flex') ? 'none' : 'flex';
+        if(box.style.display === 'flex') document.getElementById('searchInput').focus();
+    }
+
+    function switchPage(p, btn) {
+        currentTab = p;
+        if(activePlayer) { activePlayer.destroy(); activePlayer = null; }
+        document.getElementById('homePage').classList.toggle('hidden', p !== 'home');
+        document.getElementById('shortsPage').classList.toggle('hidden', p !== 'shorts');
+        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+        btn.classList.add('active');
+        applyFilters();
+        window.scrollTo(0,0);
+    }
+
+    function extractID(url) {
+        const match = url.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/|shorts\/)([^"&?\/\s]{11})/);
+        return match ? match[1] : null;
+    }
+</script>
+</body>
+</html>
